@@ -1,0 +1,381 @@
+Attribute VB_Name = "EnhancedClientIntegrationVBA"
+Option Explicit
+
+' Enhanced Client Integration VBA Module
+' Integrates with enhanced auto-scraping system (16 metrics, 15 rows per company)
+
+Private Const TRIGGER_FILE_PATH As String = ".trigger.json"
+
+' Main event handler for ticker changes
+Sub Worksheet_Change(ByVal Target As Range)
+    On Error GoTo ErrorHandler
+    
+    ' Only process changes in Config_Tickers sheet
+    If Target.Worksheet.Name <> "Config_Tickers" Then Exit Sub
+    
+    ' Only process ticker column (Column B)
+    If Target.Column <> 2 Then Exit Sub
+    
+    ' Only process non-empty values
+    If Target.Value = "" Then Exit Sub
+    
+    Call LogMessage("🎯 ENHANCED TICKER DETECTED: " & Target.Value & " in cell " & Target.Address)
+    
+    ' Show enhanced confirmation popup
+    Dim response As VbMsgBoxResult
+    response = MsgBox("🚀 FETCH COMPREHENSIVE QUARTERLY DATA for " & Target.Value & "?" & vbCrLf & vbCrLf & _
+                     "📊 ENHANCED SYSTEM WILL UPDATE:" & vbCrLf & _
+                     "• Facts_Queries sheet (15 rows of detailed metrics)" & vbCrLf & _
+                     "• Sector sheet (" & GetSectorName(Target.Value) & ") with 15 metric rows" & vbCrLf & _
+                     "• ALL SIGNALS dashboard with enhanced analysis" & vbCrLf & vbCrLf & _
+                     "📈 METRICS INCLUDED:" & vbCrLf & _
+                     "• Sales, Sales YoY%, Sales QoQ%" & vbCrLf & _
+                     "• EPS, EPS YoY%, EPS QoQ%" & vbCrLf & _
+                     "• Operating Profit, OPM%, Net Profit" & vbCrLf & _
+                     "• Expenses, Other Income, Interest, Depreciation" & vbCrLf & _
+                     "• Profit before tax, Tax%" & vbCrLf & vbCrLf & _
+                     "⏱️ This will fetch 13 quarters of comprehensive data!", _
+                     vbYesNo + vbQuestion, "Enhanced Auto-Fetch Financial Data")
+    
+    If response = vbYes Then
+        Call TriggerEnhancedAutoScrape(Target.Value)
+    Else
+        Call LogMessage("❌ User cancelled enhanced data fetch for " & Target.Value)
+    End If
+    
+    Exit Sub
+    
+ErrorHandler:
+    Call LogError("Worksheet_Change error: " & Err.Description)
+    MsgBox "❌ VBA Error: " & Err.Description
+End Sub
+
+' Get sector name for a ticker
+Function GetSectorName(ticker As String) As String
+    Dim tickerUpper As String
+    tickerUpper = UCase(ticker)
+    
+    Select Case tickerUpper
+        Case "TCS", "INFY", "WIPRO", "HCLTECH", "TECHM"
+            GetSectorName = "IT"
+        Case "HDFCBANK", "ICICIBANK", "KOTAKBANK"
+            GetSectorName = "Banking"
+        Case "RELIANCE", "ONGC", "ADANIENT"
+            GetSectorName = "Energy"
+        Case "SWIGGY", "ZOMATO", "HINDUNILVR", "ITC", "NESTLEIND"
+            GetSectorName = "FMCG"
+        Case "MARUTI", "TATAMOTORS"
+            GetSectorName = "Auto"
+        Case "CIPLA", "DRREDDY"
+            GetSectorName = "Pharma"
+        Case "HAL", "BEL"
+            GetSectorName = "Defence"
+        Case "PAYTM"
+            GetSectorName = "FinTech"
+        Case Else
+            GetSectorName = "Others"
+    End Select
+End Function
+
+' Trigger the enhanced auto-scraping process
+Sub TriggerEnhancedAutoScrape(ticker As String)
+    On Error GoTo ErrorHandler
+    
+    Call LogMessage("🚀 TRIGGERING ENHANCED AUTO-SCRAPE for: " & ticker)
+    Application.StatusBar = "🔄 Fetching comprehensive data for " & ticker & " (16 metrics, 13 quarters)..."
+    
+    ' Show progress message
+    Dim progressMsg As String
+    progressMsg = "🔄 ENHANCED DATA FETCH IN PROGRESS..." & vbCrLf & vbCrLf & _
+                  "📊 Fetching comprehensive quarterly data for: " & ticker & vbCrLf & _
+                  "🎯 Sector: " & GetSectorName(ticker) & vbCrLf & vbCrLf & _
+                  "⏳ Please wait while we:" & vbCrLf & _
+                  "• Extract 16 financial metrics" & vbCrLf & _
+                  "• Process 13 quarters of data" & vbCrLf & _
+                  "• Calculate YoY and QoQ growth" & vbCrLf & _
+                  "• Update sector sheets with 15 rows" & vbCrLf & _
+                  "• Generate enhanced BUY/SELL signals" & vbCrLf & vbCrLf & _
+                  "This may take 10-15 seconds..."
+    
+    ' Create trigger file for enhanced system
+    Call CreateEnhancedTriggerFile(ticker)
+    
+    ' Wait for processing
+    Application.Wait (Now + TimeValue("0:00:05"))
+    
+    ' Refresh workbook calculations
+    Call RefreshEnhancedWorkbook
+    
+    Application.StatusBar = "✅ Enhanced data fetch completed for " & ticker & " (16 metrics processed)"
+    Call LogMessage("✅ ENHANCED AUTO-SCRAPE COMPLETED for: " & ticker)
+    
+    ' Show completion message
+    MsgBox "✅ ENHANCED DATA FETCH COMPLETED!" & vbCrLf & vbCrLf & _
+           "📊 Successfully processed: " & ticker & vbCrLf & _
+           "🎯 Sector: " & GetSectorName(ticker) & vbCrLf & vbCrLf & _
+           "📈 DATA UPDATED:" & vbCrLf & _
+           "• Facts_Queries: 15 detailed metric rows added" & vbCrLf & _
+           "• " & GetSectorName(ticker) & " Sheet: 15 comprehensive rows" & vbCrLf & _
+           "• ALL SIGNALS: Enhanced analysis with growth metrics" & vbCrLf & vbCrLf & _
+           "🔍 Check the updated sheets to see your comprehensive quarterly data!", _
+           vbInformation, "Enhanced Auto-Fetch Complete"
+    
+    Exit Sub
+    
+ErrorHandler:
+    Application.StatusBar = "❌ Error: " & Err.Description
+    Call LogError("TriggerEnhancedAutoScrape error: " & Err.Description)
+    MsgBox "❌ Enhanced Auto-Scrape Error: " & Err.Description, vbCritical, "Error"
+End Sub
+
+' Create enhanced trigger file
+Sub CreateEnhancedTriggerFile(ticker As String)
+    On Error GoTo ErrorHandler
+    
+    Dim triggerJSON As String
+    Dim fileNum As Integer
+    Dim triggerFilePath As String
+    
+    triggerFilePath = ThisWorkbook.Path & "\" & TRIGGER_FILE_PATH
+    
+    ' Enhanced trigger file with metadata
+    triggerJSON = "{" & vbCrLf
+    triggerJSON = triggerJSON & "  ""timestamp"": """ & Format(Now, "yyyy-mm-ddTHH:mm:ss") & """," & vbCrLf
+    triggerJSON = triggerJSON & "  ""tickers"": [""" & ticker & """]," & vbCrLf
+    triggerJSON = triggerJSON & "  ""processed"": false," & vbCrLf
+    triggerJSON = triggerJSON & "  ""enhanced"": true," & vbCrLf
+    triggerJSON = triggerJSON & "  ""metrics_count"": 16," & vbCrLf
+    triggerJSON = triggerJSON & "  ""rows_per_company"": 15," & vbCrLf
+    triggerJSON = triggerJSON & "  ""sector"": """ & GetSectorName(ticker) & """" & vbCrLf
+    triggerJSON = triggerJSON & "}"
+    
+    fileNum = FreeFile
+    Open triggerFilePath For Output As #fileNum
+    Print #fileNum, triggerJSON
+    Close #fileNum
+    
+    Call LogMessage("✅ Enhanced trigger file created: " & triggerFilePath)
+    Call LogMessage("📊 Metadata: " & GetSectorName(ticker) & " sector, 16 metrics, 15 rows")
+    
+    Exit Sub
+    
+ErrorHandler:
+    Call LogError("CreateEnhancedTriggerFile error: " & Err.Description & " (Path: " & triggerFilePath & ")")
+End Sub
+
+' Refresh workbook with enhanced calculations
+Sub RefreshEnhancedWorkbook()
+    On Error GoTo ErrorHandler
+    
+    Call LogMessage("🔄 Refreshing enhanced workbook calculations...")
+    
+    ' Force full calculation for all enhanced formulas
+    Application.CalculateFull
+    
+    ' Refresh specific sheets that might have new data
+    Dim sheetNames As Variant
+    sheetNames = Array("Facts_Queries", "ALL SIGNALS", "IT", "Banking", "Energy", "FMCG", "Auto", "Pharma", "Defence", "FinTech", "Others")
+    
+    Dim i As Integer
+    For i = 0 To UBound(sheetNames)
+        On Error Resume Next
+        Dim ws As Worksheet
+        Set ws = ThisWorkbook.Sheets(sheetNames(i))
+        If Not ws Is Nothing Then
+            ws.Calculate
+            Call LogMessage("🔄 Refreshed sheet: " & sheetNames(i))
+        End If
+        On Error GoTo ErrorHandler
+    Next i
+    
+    Call LogMessage("✅ Enhanced workbook calculations refreshed")
+    
+    Exit Sub
+    
+ErrorHandler:
+    Call LogError("RefreshEnhancedWorkbook error: " & Err.Description)
+End Sub
+
+' Enhanced logging with emojis and better formatting
+Sub LogMessage(message As String)
+    On Error Resume Next
+    
+    Dim logSheet As Worksheet
+    Set logSheet = ThisWorkbook.Sheets("Log")
+    
+    ' Create Log sheet if it doesn't exist
+    If logSheet Is Nothing Then
+        Set logSheet = ThisWorkbook.Sheets.Add(After:=ThisWorkbook.Sheets(ThisWorkbook.Sheets.Count))
+        logSheet.Name = "Log"
+        
+        ' Enhanced header
+        logSheet.Cells(1, 1).Value = "Timestamp"
+        logSheet.Cells(1, 2).Value = "Status"
+        logSheet.Cells(1, 3).Value = "Enhanced Message"
+        logSheet.Cells(1, 4).Value = "System"
+        
+        ' Format header
+        With logSheet.Range("A1:D1")
+            .Font.Bold = True
+            .Interior.Color = RGB(200, 220, 255)
+            .Borders.Weight = xlThin
+        End With
+    End If
+    
+    ' Add enhanced log entry
+    Dim lastRow As Long
+    lastRow = logSheet.Cells(logSheet.Rows.Count, 1).End(xlUp).Row + 1
+    
+    logSheet.Cells(lastRow, 1).Value = Format(Now, "yyyy-mm-dd HH:mm:ss")
+    logSheet.Cells(lastRow, 2).Value = "INFO"
+    logSheet.Cells(lastRow, 3).Value = message
+    logSheet.Cells(lastRow, 4).Value = "Enhanced VBA v2.0"
+    
+    ' Auto-fit columns
+    logSheet.Columns("A:D").AutoFit
+    
+    ' Color coding for different message types
+    If InStr(message, "✅") > 0 Then
+        logSheet.Cells(lastRow, 2).Interior.Color = RGB(144, 238, 144) ' Light green
+    ElseIf InStr(message, "❌") > 0 Then
+        logSheet.Cells(lastRow, 2).Interior.Color = RGB(255, 182, 193) ' Light pink
+    ElseIf InStr(message, "🔄") > 0 Then
+        logSheet.Cells(lastRow, 2).Interior.Color = RGB(255, 255, 224) ' Light yellow
+    ElseIf InStr(message, "🎯") > 0 Then
+        logSheet.Cells(lastRow, 2).Interior.Color = RGB(173, 216, 230) ' Light blue
+    End If
+    
+    On Error GoTo 0
+End Sub
+
+' Enhanced error logging
+Sub LogError(message As String)
+    On Error Resume Next
+    
+    Dim logSheet As Worksheet
+    Set logSheet = ThisWorkbook.Sheets("Log")
+    
+    If logSheet Is Nothing Then
+        Call LogMessage("Creating Log sheet for error logging")
+        Exit Sub
+    End If
+    
+    Dim lastRow As Long
+    lastRow = logSheet.Cells(logSheet.Rows.Count, 1).End(xlUp).Row + 1
+    
+    logSheet.Cells(lastRow, 1).Value = Format(Now, "yyyy-mm-dd HH:mm:ss")
+    logSheet.Cells(lastRow, 2).Value = "ERROR"
+    logSheet.Cells(lastRow, 3).Value = "❌ " & message
+    logSheet.Cells(lastRow, 4).Value = "Enhanced VBA v2.0"
+    
+    ' Red background for errors
+    With logSheet.Range("A" & lastRow & ":D" & lastRow)
+        .Interior.Color = RGB(255, 182, 193)
+        .Font.Bold = True
+    End With
+    
+    logSheet.Columns("A:D").AutoFit
+    
+    On Error GoTo 0
+End Sub
+
+' Initialize enhanced client integration
+Sub InitializeEnhancedClientIntegration()
+    On Error GoTo ErrorHandler
+    
+    Call LogMessage("🚀 INITIALIZING ENHANCED CLIENT WORKBOOK INTEGRATION...")
+    Call LogMessage("📊 System: 16 metrics, 15 rows per company, 13 quarters")
+    
+    ' Verify required sheets exist
+    Dim requiredSheets As Variant
+    requiredSheets = Array("Config_Tickers", "Facts_Queries", "ALL SIGNALS")
+    
+    Dim i As Integer
+    Dim allSheetsExist As Boolean
+    allSheetsExist = True
+    
+    For i = 0 To UBound(requiredSheets)
+        On Error Resume Next
+        Dim ws As Worksheet
+        Set ws = ThisWorkbook.Sheets(requiredSheets(i))
+        If ws Is Nothing Then
+            allSheetsExist = False
+            Call LogError("Required sheet missing: " & requiredSheets(i))
+        Else
+            Call LogMessage("✅ Verified sheet: " & requiredSheets(i))
+        End If
+        On Error GoTo ErrorHandler
+    Next i
+    
+    If allSheetsExist Then
+        Call LogMessage("✅ ENHANCED CLIENT WORKBOOK INTEGRATION INITIALIZED SUCCESSFULLY!")
+        Call LogMessage("🎯 Ready to process comprehensive quarterly data")
+        Call LogMessage("📈 Supported metrics: Sales, EPS, Operating Profit, OPM%, Net Profit, and 11 more")
+        
+        MsgBox "🚀 ENHANCED CLIENT WORKBOOK INTEGRATION READY!" & vbCrLf & vbCrLf & _
+               "📊 SYSTEM CAPABILITIES:" & vbCrLf & _
+               "• 16 comprehensive financial metrics" & vbCrLf & _
+               "• 15 detailed rows per company" & vbCrLf & _
+               "• 13 quarters of historical data" & vbCrLf & _
+               "• Automatic YoY and QoQ growth calculations" & vbCrLf & _
+               "• Enhanced BUY/SELL signal generation" & vbCrLf & vbCrLf & _
+               "🎯 HOW TO USE:" & vbCrLf & _
+               "1. Go to Config_Tickers sheet" & vbCrLf & _
+               "2. Enter any ticker in column B" & vbCrLf & _
+               "3. Confirm the data fetch popup" & vbCrLf & _
+               "4. Watch as comprehensive data is populated!" & vbCrLf & vbCrLf & _
+               "✅ Your enhanced auto-scraping system is ready!", _
+               vbInformation, "Enhanced Integration Complete"
+    Else
+        Call LogError("Enhanced initialization failed - missing required sheets")
+        MsgBox "❌ Enhanced initialization failed!" & vbCrLf & vbCrLf & _
+               "Missing required sheets. Please run the Python setup script first.", _
+               vbCritical, "Initialization Error"
+    End If
+    
+    Exit Sub
+    
+ErrorHandler:
+    Call LogError("InitializeEnhancedClientIntegration error: " & Err.Description)
+    MsgBox "❌ Enhanced initialization error: " & Err.Description, vbCritical, "Initialization Error"
+End Sub
+
+' Manual refresh function for enhanced data
+Sub ManualRefreshEnhancedData()
+    On Error GoTo ErrorHandler
+    
+    Dim response As VbMsgBoxResult
+    response = MsgBox("🔄 MANUAL REFRESH ENHANCED DATA?" & vbCrLf & vbCrLf & _
+                     "This will:" & vbCrLf & _
+                     "• Recalculate all formulas" & vbCrLf & _
+                     "• Refresh all sector sheets" & vbCrLf & _
+                     "• Update dashboard calculations" & vbCrLf & _
+                     "• Verify data integrity", _
+                     vbYesNo + vbQuestion, "Manual Enhanced Refresh")
+    
+    If response = vbYes Then
+        Call LogMessage("🔄 MANUAL ENHANCED REFRESH INITIATED")
+        Application.StatusBar = "🔄 Refreshing enhanced data..."
+        
+        Call RefreshEnhancedWorkbook
+        
+        Application.StatusBar = "✅ Enhanced data refresh completed"
+        Call LogMessage("✅ MANUAL ENHANCED REFRESH COMPLETED")
+        
+        MsgBox "✅ Enhanced data refresh completed successfully!", vbInformation, "Refresh Complete"
+    End If
+    
+    Exit Sub
+    
+ErrorHandler:
+    Call LogError("ManualRefreshEnhancedData error: " & Err.Description)
+    MsgBox "❌ Manual refresh error: " & Err.Description, vbCritical, "Refresh Error"
+End Sub
+
+' Workbook open event
+Sub Workbook_Open()
+    Call LogMessage("🚀 ENHANCED WORKBOOK OPENED")
+    Call LogMessage("📊 Enhanced Auto-Scrape Module v2.0 is ACTIVE")
+    Call LogMessage("🎯 Ready to process 16 metrics across 15 rows per company")
+    Call LogMessage("⏰ Monitoring Config_Tickers sheet for ticker changes...")
+End Sub

@@ -47,7 +47,9 @@ def create_workbook():
     wb.active = wb['Dashboard']
     
     # Save workbook
-    output_file = 'QuarterlyDataAutomation.xlsm'
+    # Note: openpyxl creates .xlsx files, not .xlsm files
+    # To create .xlsm files with VBA support, use xlwings instead
+    output_file = 'QuarterlyDataAutomation.xlsx'
     wb.save(output_file)
     print(f"Excel workbook created: {output_file}")
     

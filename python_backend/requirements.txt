@@ -17,7 +17,7 @@ psycopg2-binary>=2.9.0  # PostgreSQL
 pymysql>=1.1.0  # MySQL
 
 # Optional: Email notifications
-smtplib  # Built-in Python module
+# smtplib is built-in, no installation needed
 
 # Optional: Advanced web scraping
 selenium>=4.15.0
