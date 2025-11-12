@@ -10,6 +10,8 @@ from pathlib import Path
 from datetime import datetime
 from typing import List, Dict, Tuple, Optional
 from enhanced_screener_scraper import EnhancedQuarterlyData
+from database_handler import ScreenerDatabase
+from python_backend.config import DATABASE_CONFIG
 
 # Set up logging
 logging.basicConfig(level=logging.INFO)
@@ -96,8 +98,19 @@ class EnhancedClientWorkbookHandler:
         logger.error(f"Excel busy timeout writing {address} after {retries} retries")
         return False
 
-    def process_scraped_data(self, scraped_data: List[EnhancedQuarterlyData], update_sector_sheets: bool = False, update_dashboard: bool = False) -> bool:
-        """Process scraped data and update client workbook"""
+    def process_scraped_data(self, scraped_data: List[EnhancedQuarterlyData], update_sector_sheets: bool = False, 
+                             update_dashboard: bool = False, write_to_database: bool = True, 
+                             write_to_excel: bool = True) -> bool:
+        """
+        Process scraped data and update client workbook and/or database
+        
+        Args:
+            scraped_data: List of EnhancedQuarterlyData objects
+            update_sector_sheets: Whether to update sector sheets (deprecated with DB)
+            update_dashboard: Whether to update dashboard (deprecated with DB)
+            write_to_database: Write to database (default: True)
+            write_to_excel: Write to Excel (default: True, for dual-write safety)
+        """
         try:
             # Harden Excel automation against OLE busy/interactivity issues
             self.app = self._connect_to_existing_or_new()
@@ -126,17 +139,35 @@ class EnhancedClientWorkbookHandler:
 
             logger.info(f"Processing {len(scraped_data)} companies with enhanced data")
 
-            # Update Facts_Queries sheet with comprehensive data
-            self._update_facts_queries_enhanced(scraped_data)
+            # Write to database if enabled
+            if write_to_database and DATABASE_CONFIG.get('enabled', False):
+                try:
+                    db_path = DATABASE_CONFIG.get('database', 'screener_data.db')
+                    db = ScreenerDatabase(db_path)
+                    rows_inserted = db.insert_quarterly_data(scraped_data)
+                    db.create_views()  # Create views for Excel queries
+                    db.close()
+                    logger.info(f"Written {rows_inserted} rows to database: {db_path}")
+                except Exception as e:
+                    logger.error(f"Error writing to database: {e}")
+                    import traceback
+                    logger.error(traceback.format_exc())
+                    # Continue with Excel writing even if DB fails
 
-            # Optionally update sector sheets and dashboard (default off)
-            if update_sector_sheets:
-                self._update_sector_sheets_enhanced(scraped_data)
-            if update_dashboard:
-                self._update_dashboard_enhanced(scraped_data)
+            # Update Facts_Queries sheet with comprehensive data (dual-write mode)
+            if write_to_excel:
+                self._update_facts_queries_enhanced(scraped_data)
 
-            self.wb.save()
-            logger.info("Enhanced workbook saved successfully")
+                # Optionally update sector sheets and dashboard (default off)
+                # Note: With database architecture, sector sheets should refresh from DB
+                if update_sector_sheets:
+                    self._update_sector_sheets_enhanced(scraped_data)
+                if update_dashboard:
+                    self._update_dashboard_enhanced(scraped_data)
+
+                self.wb.save()
+                logger.info("Enhanced workbook saved successfully")
+
             return True
             
         except Exception as e:

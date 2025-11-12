@@ -42,6 +42,8 @@ class EnhancedQuarterlyData:
     expenses: List[float]  # Expenses figures in crores
     operating_profit: List[float]  # Operating profit figures
     opm_percent: List[float]  # OPM % figures
+    financing_profit: List[float]  # Financing profit (for banks/financial institutions)
+    financing_margin_percent: List[float]  # Financing Margin % (for banks/financial institutions)
     other_income: List[float]  # Other income figures
     interest: List[float]  # Interest figures
     depreciation: List[float]  # Depreciation figures
@@ -51,6 +53,7 @@ class EnhancedQuarterlyData:
     eps: List[float]     # EPS in Rs
     eps_yoy: List[float]  # EPS YoY growth %
     eps_qoq: List[float]  # EPS QoQ growth %
+    gross_npa_percent: List[float]  # Gross NPA % (for banks)
     scrape_timestamp: str
 
 class EnhancedScreenerScraper:
@@ -77,13 +80,14 @@ class EnhancedScreenerScraper:
         delay = random.uniform(*self.delay_range)
         time.sleep(delay)
         
-    def get_company_data(self, ticker: str) -> Optional[EnhancedQuarterlyData]:
+    def get_company_data(self, ticker: str, sector_override: Optional[str] = None) -> Optional[EnhancedQuarterlyData]:
         """
         Scrape quarterly data for a specific company in TCS format
-        
+
         Args:
             ticker: Stock ticker symbol (e.g., 'TCS', 'RELIANCE')
-            
+            sector_override: Override sector determination (optional)
+
         Returns:
             EnhancedQuarterlyData object or None if scraping fails
         """
@@ -100,7 +104,7 @@ class EnhancedScreenerScraper:
             
             # Extract company name and sector
             company_name = self._extract_company_name(soup)
-            sector = self._extract_sector(soup, ticker)
+            sector = sector_override if sector_override else self._extract_sector(soup, ticker)
             
             # Extract quarterly data in TCS format
             quarterly_data = self._extract_enhanced_quarterly_data(soup, ticker)
@@ -130,6 +134,8 @@ class EnhancedScreenerScraper:
                     expenses=quarterly_data['expenses'],
                     operating_profit=quarterly_data['operating_profit'],
                     opm_percent=quarterly_data['opm_percent'],
+                    financing_profit=quarterly_data.get('financing_profit', [0.0] * len(quarterly_data['quarters'])),
+                    financing_margin_percent=quarterly_data.get('financing_margin_percent', [0.0] * len(quarterly_data['quarters'])),
                     other_income=quarterly_data['other_income'],
                     interest=quarterly_data['interest'],
                     depreciation=quarterly_data['depreciation'],
@@ -139,6 +145,7 @@ class EnhancedScreenerScraper:
                     eps=quarterly_data['eps'],
                     eps_yoy=quarterly_data['eps_yoy'],
                     eps_qoq=quarterly_data['eps_qoq'],
+                    gross_npa_percent=quarterly_data.get('gross_npa_percent', [0.0] * len(quarterly_data['quarters'])),
                     scrape_timestamp=datetime.now().isoformat()
                 )
             
@@ -260,6 +267,8 @@ class EnhancedScreenerScraper:
                 'expenses': [],
                 'operating_profit': [],
                 'opm_percent': [],
+                'financing_profit': [],
+                'financing_margin_percent': [],
                 'other_income': [],
                 'interest': [],
                 'depreciation': [],
@@ -268,7 +277,8 @@ class EnhancedScreenerScraper:
                 'net_profit': [],
                 'eps': [],
                 'eps_yoy': [],
-                'eps_qoq': []
+                'eps_qoq': [],
+                'gross_npa_percent': []
             }
             
             # Extract data rows
@@ -294,6 +304,10 @@ class EnhancedScreenerScraper:
                     data['operating_profit'] = values
                 elif 'opm %' in metric_name or 'opm%' in metric_name:
                     data['opm_percent'] = values
+                elif 'financing profit' in metric_name:
+                    data['financing_profit'] = values
+                elif 'financing margin %' in metric_name or 'financing margin%' in metric_name:
+                    data['financing_margin_percent'] = values
                 elif 'other income' in metric_name and '+' in metric_name:
                     data['other_income'] = values
                 elif 'interest' in metric_name and 'other' not in metric_name:
@@ -306,8 +320,10 @@ class EnhancedScreenerScraper:
                     data['tax_percent'] = values
                 elif 'net profit' in metric_name and '+' in metric_name:
                     data['net_profit'] = values
-                elif 'eps in rs' in metric_name or 'eps' in metric_name:
+                elif 'eps in rs' in metric_name or ('eps' in metric_name and 'growth' not in metric_name):
                     data['eps'] = values
+                elif 'gross npa %' in metric_name or 'gross npa%' in metric_name:
+                    data['gross_npa_percent'] = values
             
             # Calculate YoY and QoQ growth for sales and EPS
             if data['sales']:

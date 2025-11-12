@@ -77,13 +77,15 @@ EMAIL_CONFIG = {
 
 # Database configuration (if using database)
 DATABASE_CONFIG = {
-    'enabled': False,
+    'enabled': True,  # Enable database storage
     'type': 'sqlite',  # sqlite, postgresql, mysql
+    'database': 'screener_data.db',  # SQLite database file path (relative to project root)
     'host': 'localhost',
     'port': 5432,
-    'database': 'screener_data',
     'username': os.getenv('DB_USERNAME'),
-    'password': os.getenv('DB_PASSWORD')
+    'password': os.getenv('DB_PASSWORD'),
+    'backup_enabled': True,
+    'backup_retention_days': 30
 }
 
 # Excel integration settings

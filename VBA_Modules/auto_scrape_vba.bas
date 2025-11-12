@@ -102,6 +102,9 @@ Sub TriggerAutoScrapeForTicker(tickerValue As String)
     Application.StatusBar = "Data fetch triggered for " & tickerValue
     Call LogMessage("DATA FETCH COMPLETE: " & tickerValue)
     
+    ' Refresh database connections (if using database-backed architecture)
+    Call RefreshDatabaseConnections
+    
     ' Refresh dashboard after delay
     Application.OnTime Now + TimeSerial(0, 0, 2), "RefreshDashboard"
     
@@ -110,6 +113,28 @@ Sub TriggerAutoScrapeForTicker(tickerValue As String)
 ErrorHandler:
     Application.StatusBar = "Error: " & Err.Description
     Call LogError("TriggerAutoScrapeForTicker error: " & Err.Description)
+End Sub
+
+Sub RefreshDatabaseConnections()
+    ' Refresh all database connections (Power Query connections) in the workbook
+    ' This should be called after scraping completes to update Excel sheets from database
+    On Error GoTo ErrorHandler
+    
+    Call LogMessage("Refreshing database connections...")
+    Application.StatusBar = "Refreshing database connections..."
+    
+    ' Refresh all connections/queries in the workbook
+    ThisWorkbook.RefreshAll
+    
+    Call LogMessage("Database connections refreshed successfully")
+    Application.StatusBar = "Database refresh complete"
+    
+    Exit Sub
+    
+ErrorHandler:
+    Call LogError("Error refreshing database connections: " & Err.Description)
+    ' Don't show error to user - connection refresh is optional
+    Application.StatusBar = ""
 End Sub
 
 Function CheckIfTickerExists(ticker As String, ws As Worksheet, currentCell As String) As Boolean
@@ -463,6 +488,12 @@ Sub Workbook_Open()
     Call LogMessageDirectly("✅ VBA Module AutoScrapeVBA is ACTIVE")
     Set lastKnownTickers = Nothing
     Call LogMessageDirectly("📋 Ready to detect ticker changes in Config_Tickers sheet")
+    
+    ' Auto-refresh database connections when workbook opens
+    ' This ensures Excel sheets show latest data from database
+    On Error Resume Next
+    Call RefreshDatabaseConnections
+    On Error GoTo 0
 End Sub
 
 Sub Workbook_BeforeClose(Cancel As Boolean)
